@@ -1,0 +1,651 @@
+---
+// src/pages/index.astro
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" href="/favicon.ico" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="generator" content={Astro.generator} />
+		<title>Cosmic Spatial Matrix - 3D Three.js Visualization</title>
+		<style>
+			@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Outfit:wght@300;400;500;600;700&display=swap');
+
+			:root {
+				--bg-color: #08090d;
+				--accent-aurora: #4f46e5;
+				--accent-aurora-glow: rgba(79, 70, 229, 0.4);
+				--glass-bg: rgba(13, 16, 23, 0.65);
+				--glass-border: rgba(255, 255, 255, 0.08);
+				--text-main: #f3f4f6;
+				--text-muted: #9ca3af;
+			}
+
+			* {
+				box-sizing: border-box;
+				margin: 0;
+				padding: 0;
+			}
+
+			body {
+				background-color: var(--bg-color);
+				color: var(--text-main);
+				font-family: 'Outfit', sans-serif;
+				overflow: hidden;
+				height: 100vh;
+				width: 100vw;
+			}
+
+			#canvas-container {
+				position: fixed;
+				top: 0;
+				left: 0;
+				width: 100%;
+				height: 100%;
+				z-index: 1;
+			}
+
+			/* Glassmorphic Overlay Dashboard */
+			.dashboard {
+				position: absolute;
+				top: 2rem;
+				left: 2rem;
+				width: 380px;
+				max-height: calc(100vh - 4rem);
+				background: var(--glass-bg);
+				backdrop-filter: blur(16px);
+				-webkit-backdrop-filter: blur(16px);
+				border: 1px solid var(--glass-border);
+				border-radius: 20px;
+				padding: 2rem;
+				z-index: 10;
+				display: flex;
+				flex-direction: column;
+				gap: 1.5rem;
+				box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), 
+							0 0 40px var(--accent-aurora-glow);
+				overflow-y: auto;
+				scrollbar-width: thin;
+				scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+				transition: border-color 0.5s ease, box-shadow 0.5s ease;
+			}
+
+			.dashboard::-webkit-scrollbar {
+				width: 4px;
+			}
+
+			.dashboard::-webkit-scrollbar-thumb {
+				background: rgba(255, 255, 255, 0.1);
+				border-radius: 4px;
+			}
+
+			header h1 {
+				font-size: 1.75rem;
+				font-weight: 700;
+				letter-spacing: -0.025em;
+				background: linear-gradient(135deg, #fff 30%, var(--accent-aurora) 100%);
+				-webkit-background-clip: text;
+				-webkit-text-fill-color: transparent;
+				margin-bottom: 0.5rem;
+			}
+
+			header p {
+				color: var(--text-muted);
+				font-size: 0.875rem;
+				line-height: 1.5;
+			}
+
+			.divider {
+				height: 1px;
+				background: rgba(255, 255, 255, 0.08);
+				width: 100%;
+			}
+
+			.section-title {
+				font-size: 0.75rem;
+				text-transform: uppercase;
+				letter-spacing: 0.1em;
+				color: var(--text-muted);
+				font-weight: 600;
+				margin-bottom: 0.75rem;
+			}
+
+			/* Telemetry Stats */
+			.stats-grid {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 0.75rem;
+			}
+
+			.stat-card {
+				background: rgba(255, 255, 255, 0.02);
+				border: 1px solid rgba(255, 255, 255, 0.04);
+				border-radius: 12px;
+				padding: 0.75rem;
+			}
+
+			.stat-label {
+				font-size: 0.7rem;
+				color: var(--text-muted);
+				text-transform: uppercase;
+				margin-bottom: 0.25rem;
+			}
+
+			.stat-value {
+				font-family: 'JetBrains Mono', monospace;
+				font-size: 1rem;
+				font-weight: 700;
+				color: #fff;
+			}
+
+			/* Controls */
+			.control-group {
+				display: flex;
+				flex-direction: column;
+				gap: 1rem;
+			}
+
+			.control-item {
+				display: flex;
+				flex-direction: column;
+				gap: 0.5rem;
+			}
+
+			.control-label-wrapper {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+			}
+
+			.control-label {
+				font-size: 0.85rem;
+				font-weight: 500;
+				color: var(--text-main);
+			}
+
+			.control-val {
+				font-family: 'JetBrains Mono', monospace;
+				font-size: 0.8rem;
+				color: var(--accent-aurora);
+				font-weight: 700;
+			}
+
+			input[type="range"] {
+				-webkit-appearance: none;
+				width: 100%;
+				height: 6px;
+				background: rgba(255, 255, 255, 0.1);
+				border-radius: 3px;
+				outline: none;
+				transition: background 0.3s;
+			}
+
+			input[type="range"]::-webkit-slider-thumb {
+				-webkit-appearance: none;
+				width: 16px;
+				height: 16px;
+				border-radius: 50%;
+				background: #fff;
+				cursor: pointer;
+				box-shadow: 0 0 10px var(--accent-aurora-glow);
+				transition: transform 0.1s, background-color 0.3s;
+			}
+
+			input[type="range"]::-webkit-slider-thumb:hover {
+				transform: scale(1.2);
+				background: var(--accent-aurora);
+			}
+
+			/* Theme Selector */
+			.theme-selector {
+				display: grid;
+				grid-template-columns: repeat(2, 1fr);
+				gap: 0.5rem;
+			}
+
+			.theme-btn {
+				background: rgba(255, 255, 255, 0.03);
+				border: 1px solid rgba(255, 255, 255, 0.06);
+				color: var(--text-muted);
+				padding: 0.6rem 0.5rem;
+				border-radius: 10px;
+				cursor: pointer;
+				font-size: 0.8rem;
+				font-family: 'Outfit', sans-serif;
+				font-weight: 500;
+				text-align: center;
+				transition: all 0.3s ease;
+			}
+
+			.theme-btn:hover {
+				background: rgba(255, 255, 255, 0.08);
+				color: #fff;
+				border-color: rgba(255, 255, 255, 0.2);
+			}
+
+			.theme-btn.active {
+				background: var(--accent-aurora);
+				color: #fff;
+				border-color: var(--accent-aurora);
+				box-shadow: 0 0 15px var(--accent-aurora-glow);
+			}
+
+			/* Footer metadata */
+			footer {
+				font-size: 0.75rem;
+				color: var(--text-muted);
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+			}
+
+			.status-tag {
+				display: flex;
+				align-items: center;
+				gap: 0.35rem;
+				background: rgba(16, 185, 129, 0.1);
+				border: 1px solid rgba(16, 185, 129, 0.2);
+				color: #10b981;
+				padding: 0.25rem 0.5rem;
+				border-radius: 20px;
+				font-weight: 600;
+			}
+
+			.status-dot {
+				width: 6px;
+				height: 6px;
+				background-color: #10b981;
+				border-radius: 50%;
+				box-shadow: 0 0 8px #10b981;
+				animation: pulse 1.5s infinite alternate;
+			}
+
+			@keyframes pulse {
+				0% { opacity: 0.4; }
+				100% { opacity: 1; }
+			}
+
+			/* Responsive styling */
+			@media (max-width: 480px) {
+				.dashboard {
+					top: auto;
+					bottom: 1rem;
+					left: 1rem;
+					width: calc(100vw - 2rem);
+					padding: 1.25rem;
+					max-height: 50vh;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div id="canvas-container"></div>
+
+		<!-- Dashboard Card UI Overlay -->
+		<div class="dashboard" id="dashboard-panel">
+			<header>
+				<h1>Spatial Matrix</h1>
+				<p>A dynamic, high-density WebGL particle nebula reacting to mouse telemetry.</p>
+			</header>
+
+			<div class="divider"></div>
+
+			<!-- Telemetry Display -->
+			<div>
+				<div class="section-title">Telemetry Information</div>
+				<div class="stats-grid">
+					<div class="stat-card">
+						<div class="stat-label">Active Nodes</div>
+						<div class="stat-value" id="val-nodes">8,192</div>
+					</div>
+					<div class="stat-card">
+						<div class="stat-label">Render Delta</div>
+						<div class="stat-value" id="val-delta">16.6ms</div>
+					</div>
+					<div class="stat-card">
+						<div class="stat-label">Mouse X</div>
+						<div class="stat-value" id="val-mx">0.00</div>
+					</div>
+					<div class="stat-card">
+						<div class="stat-label">Mouse Y</div>
+						<div class="stat-value" id="val-my">0.00</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="divider"></div>
+
+			<!-- Control Sliders -->
+			<div class="control-group">
+				<div class="section-title">Matrix Controls</div>
+				
+				<div class="control-item">
+					<div class="control-label-wrapper">
+						<label class="control-label" for="slider-speed">Rotation Speed</label>
+						<span class="control-val" id="lbl-speed">1.0x</span>
+					</div>
+					<input type="range" id="slider-speed" min="0.1" max="4.0" step="0.1" value="1.0" />
+				</div>
+
+				<div class="control-item">
+					<div class="control-label-wrapper">
+						<label class="control-label" for="slider-size">Particle Size</label>
+						<span class="control-val" id="lbl-size">0.04</span>
+					</div>
+					<input type="range" id="slider-size" min="0.01" max="0.15" step="0.01" value="0.04" />
+				</div>
+
+				<!-- Color Preset Selector -->
+				<div class="control-item">
+					<div class="control-label-wrapper">
+						<label class="control-label">Nebula Signature</label>
+					</div>
+					<div class="theme-selector">
+						<button class="theme-btn active" data-theme="aurora" data-glow="rgba(79,70,229,0.4)" data-color="#4f46e5">Aurora</button>
+						<button class="theme-btn" data-theme="flare" data-glow="rgba(245,158,11,0.4)" data-color="#f59e0b">Solar Flare</button>
+						<button class="theme-btn" data-theme="cyberpunk" data-glow="rgba(236,72,153,0.4)" data-color="#ec4899">Cyberpunk</button>
+						<button class="theme-btn" data-theme="slate" data-glow="rgba(100,116,139,0.4)" data-color="#64748b">Slate</button>
+					</div>
+				</div>
+			</div>
+
+			<div class="divider"></div>
+
+			<!-- Footer -->
+			<footer>
+				<div class="status-tag">
+					<div class="status-dot"></div>
+					<span>SYSTEM LIVE</span>
+				</div>
+				<span>ASTRO v6.4 • THREE.js</span>
+			</footer>
+		</div>
+
+		<!-- Client side Script for Three.js Simulation -->
+		<script>
+			import * as THREE from 'three';
+
+			// Constants & Globals
+			const NUM_PARTICLES = 8192;
+			let container, scene, camera, renderer;
+			let particlesGeometry, particlesMaterial, particleSystem;
+			let mouseX = 0, mouseY = 0;
+			let targetX = 0, targetY = 0;
+			let windowHalfX = window.innerWidth / 2;
+			let windowHalfY = window.innerHeight / 2;
+
+			// Configuration parameters state
+			const state = {
+				speed: 1.0,
+				particleSize: 0.04,
+				currentTheme: 'aurora'
+			};
+
+			// Telemetry DOM references
+			const elNodes = document.getElementById('val-nodes');
+			const elDelta = document.getElementById('val-delta');
+			const elMx = document.getElementById('val-mx');
+			const elMy = document.getElementById('val-my');
+			const elLblSpeed = document.getElementById('lbl-speed');
+			const elLblSize = document.getElementById('lbl-size');
+			const panelEl = document.getElementById('dashboard-panel');
+
+			// Theme color mapping functions
+			function getColorForTheme(theme, x, y, z, i) {
+				const color = new THREE.Color();
+				const distance = Math.sqrt(x*x + y*y + z*z);
+				
+				if (theme === 'aurora') {
+					// HSL: Cyan to deep violet/indigo gradient
+					const hue = 0.5 + (distance / 12) * 0.3; // 0.5 (cyan) to 0.8 (violet)
+					color.setHSL(hue, 0.8, 0.6);
+				} else if (theme === 'flare') {
+					// HSL: Crimson red to golden orange
+					const hue = 0.0 + (distance / 12) * 0.15; // 0.0 (red) to 0.15 (yellow/orange)
+					color.setHSL(hue, 0.9, 0.55);
+				} else if (theme === 'cyberpunk') {
+					// Cyberpunk neon pink and bright cyan alternating or gradient
+					if (i % 2 === 0) {
+						color.setHex(0xec4899); // Neon Pink
+					} else {
+						color.setHex(0x06b6d4); // Neon Cyan
+					}
+				} else {
+					// Monochrome Slate
+					const gray = 0.4 + (distance / 12) * 0.5; // Slate gray to bright silver
+					color.setRGB(gray, gray, gray + 0.05);
+				}
+				return color;
+			}
+
+			// Generate/regenerate color buffer based on theme
+			function applyThemeColors(themeName) {
+				const colors = [];
+				const positions = particlesGeometry.attributes.position.array;
+
+				for (let i = 0; i < NUM_PARTICLES; i++) {
+					const x = positions[i * 3];
+					const y = positions[i * 3 + 1];
+					const z = positions[i * 3 + 2];
+
+					const c = getColorForTheme(themeName, x, y, z, i);
+					colors.push(c.r, c.g, c.b);
+				}
+
+				particlesGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+				particlesGeometry.attributes.color.needsUpdate = true;
+			}
+
+			// Initialize WebGL Application
+			function init() {
+				container = document.getElementById('canvas-container');
+
+				// 1. Scene setup
+				scene = new THREE.Scene();
+				scene.fog = new THREE.FogExp2(0x08090d, 0.08);
+
+				// 2. Camera setup
+				camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 100);
+				camera.position.z = 10;
+
+				// 3. Custom Geometry creation (Morphing Torus Knot/Wavy Sphere hybrid)
+				particlesGeometry = new THREE.BufferGeometry();
+				const positions = [];
+				const originalPositions = [];
+
+				for (let i = 0; i < NUM_PARTICLES; i++) {
+					// Standard spherical coordinates distribution with random variation
+					const u = Math.random();
+					const v = Math.random();
+					const theta = u * 2.0 * Math.PI;
+					const phi = Math.acos(2.0 * v - 1.0);
+					
+					// Base radius
+					const r = 3.5 + Math.sin(theta * 4) * Math.cos(phi * 4) * 0.8;
+					
+					const x = r * Math.sin(phi) * Math.cos(theta);
+					const y = r * Math.sin(phi) * Math.sin(theta);
+					const z = r * Math.cos(phi);
+
+					positions.push(x, y, z);
+					originalPositions.push(x, y, z);
+				}
+
+				particlesGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+				// Store original coordinates on the custom object to compute waves in animation loop
+				particlesGeometry.userData = { originalPositions };
+
+				// 4. Set vertex colors initially
+				applyThemeColors(state.currentTheme);
+
+				// 5. Material setup (using additive blending for a gorgeous glow effect)
+				// Create circular canvas texture dynamically for smooth particles without loading external images
+				const pTexture = createParticleTexture();
+
+				particlesMaterial = new THREE.PointsMaterial({
+					size: state.particleSize,
+					map: pTexture,
+					vertexColors: true,
+					transparent: true,
+					blending: THREE.AdditiveBlending,
+					depthWrite: false,
+					opacity: 0.85
+				});
+
+				// 6. Points system initialization
+				particleSystem = new THREE.Points(particlesGeometry, particlesMaterial);
+				scene.add(particleSystem);
+
+				// 7. WebGL Renderer
+				renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+				renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+				renderer.setSize(window.innerWidth, window.innerHeight);
+				renderer.setClearColor(0x08090d, 1);
+				container.appendChild(renderer.domElement);
+
+				// Event Listeners
+				document.addEventListener('mousemove', onMouseMove, { passive: true });
+				window.addEventListener('resize', onWindowResize, { passive: true });
+
+				setupControls();
+			}
+
+			// Circular canvas texture helper
+			function createParticleTexture() {
+				const canvas = document.createElement('canvas');
+				canvas.width = 64;
+				canvas.height = 64;
+				const ctx = canvas.getContext('2d');
+
+				// Smooth radial gradient for particle glow
+				const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+				grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+				grad.addColorStop(0.2, 'rgba(255, 255, 255, 0.85)');
+				grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.2)');
+				grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+				ctx.fillStyle = grad;
+				ctx.fillRect(0, 0, 64, 64);
+
+				const texture = new THREE.CanvasTexture(canvas);
+				return texture;
+			}
+
+			// Interactive Control Event Handlers
+			function setupControls() {
+				// Rotation Speed Slider
+				const speedSlider = document.getElementById('slider-speed');
+				speedSlider.addEventListener('input', (e) => {
+					state.speed = parseFloat(e.target.value);
+					elLblSpeed.textContent = `${state.speed.toFixed(1)}x`;
+				});
+
+				// Particle Size Slider
+				const sizeSlider = document.getElementById('slider-size');
+				sizeSlider.addEventListener('input', (e) => {
+					state.particleSize = parseFloat(e.target.value);
+					particlesMaterial.size = state.particleSize;
+					elLblSize.textContent = state.particleSize.toFixed(2);
+				});
+
+				// Theme buttons
+				const buttons = document.querySelectorAll('.theme-btn');
+				buttons.forEach(btn => {
+					btn.addEventListener('click', (e) => {
+						buttons.forEach(b => b.classList.remove('active'));
+						btn.classList.add('active');
+
+						const theme = btn.getAttribute('data-theme');
+						const glowColor = btn.getAttribute('data-glow');
+						const rootColor = btn.getAttribute('data-color');
+						
+						state.currentTheme = theme;
+
+						// Update theme accent colors on dashboard container dynamically
+						document.documentElement.style.setProperty('--accent-aurora', rootColor);
+						document.documentElement.style.setProperty('--accent-aurora-glow', glowColor);
+
+						applyThemeColors(theme);
+					});
+				});
+			}
+
+			function onMouseMove(event) {
+				mouseX = (event.clientX - windowHalfX) / 100;
+				mouseY = (event.clientY - windowHalfY) / 100;
+
+				// Telemetry Panel values update
+				elMx.textContent = mouseX.toFixed(2);
+				elMy.textContent = mouseY.toFixed(2);
+			}
+
+			function onWindowResize() {
+				windowHalfX = window.innerWidth / 2;
+				windowHalfY = window.innerHeight / 2;
+
+				camera.aspect = window.innerWidth / window.innerHeight;
+				camera.updateProjectionMatrix();
+
+				renderer.setSize(window.innerWidth, window.innerHeight);
+			}
+
+			// Animation / Render loop
+			let lastTime = performance.now();
+			let angle = 0;
+
+			function animate() {
+				requestAnimationFrame(animate);
+
+				const currentTime = performance.now();
+				const delta = currentTime - lastTime;
+				lastTime = currentTime;
+
+				// Update rendering time telemetry
+				elDelta.textContent = `${delta.toFixed(1)}ms`;
+
+				// Wavy animation of particle vertices based on mathematical noise
+				angle += 0.005 * state.speed;
+				const positions = particlesGeometry.attributes.position.array;
+				const original = particlesGeometry.userData.originalPositions;
+
+				for (let i = 0; i < NUM_PARTICLES; i++) {
+					const idx = i * 3;
+					const ox = original[idx];
+					const oy = original[idx + 1];
+					const oz = original[idx + 2];
+
+					// Compute distance from center of rotation
+					const dist = Math.sqrt(ox*ox + oy*oy);
+					
+					// Apply waving perturbation
+					const wave = Math.sin(dist * 2.0 - angle * 5.0) * 0.15;
+
+					positions[idx] = ox + (ox / dist) * wave;
+					positions[idx + 1] = oy + (oy / dist) * wave;
+					positions[idx + 2] = oz + Math.cos(dist - angle * 3.0) * 0.1;
+				}
+				particlesGeometry.attributes.position.needsUpdate = true;
+
+				// Smooth parallax camera easing towards mouse coordinates
+				targetX = mouseX * 0.5;
+				targetY = -mouseY * 0.5;
+
+				camera.position.x += (targetX - camera.position.x) * 0.05;
+				camera.position.y += (targetY - camera.position.y) * 0.05;
+				camera.lookAt(scene.position);
+
+				// Rotate particle system slowly
+				particleSystem.rotation.y += 0.002 * state.speed;
+				particleSystem.rotation.z += 0.001 * state.speed;
+
+				renderer.render(scene, camera);
+			}
+
+			// Start Application once loaded
+			init();
+			animate();
+		</script>
+	</body>
+</html>
